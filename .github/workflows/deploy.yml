@@ -56,11 +56,12 @@ jobs:
           key: profiles-cache-
           restore-keys: profiles-cache-
 
-      # postinstall runs `go run main.go`: writes src/data/. It keys off whether
+      # npm run fetch runs `go run main.go`: writes src/data/. It keys off whether
       # cache.json exists — present (PR/merge builds, from the restore above)
       # means serve cached feeds and fetch only misses; absent (scheduled and
       # dispatch builds) means refetch everything fresh.
       - run: npm ci
+      - run: npm run fetch
         env:
           PROFILES_API_URL: ${{ secrets.PROFILES_API_URL }}
           PROFILES_API_TOKEN: ${{ secrets.PROFILES_API_TOKEN }}
@@ -107,7 +108,7 @@ jobs:
         # prod on push/schedule/dispatch; on pull_request an aliased draft:
         # deterministic preview URL, must match SITE_URL in the build step
         run: >
-          npx netlify-cli deploy --no-build --dir dist
+          npx --yes netlify-cli@27.20.1 deploy --no-build --dir dist
           --message "${{ github.event_name }} ${{ github.sha }}"
           ${{ github.event_name != 'pull_request' && '--prod' || format('--alias deploy-preview-{0}', github.event.number) }}
         env:
