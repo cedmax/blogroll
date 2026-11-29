@@ -10,7 +10,8 @@ Source for [blogroll.it](https://blogroll.it/) — a feed aggregator for Italian
 ## Commands
 
 ```bash
-npm install      # fetch feeds and write src/data/ (runs go run main.go via postinstall)
+npm ci           # install dependencies
+npm run fetch    # fetch feeds and write src/data/
 npm run build    # Astro build → dist/
 npm run dev      # start Astro dev server at localhost:4321
 npm run preview  # serve dist/ locally

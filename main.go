@@ -2,13 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"encoding/json"
 	"encoding/xml"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -252,13 +255,13 @@ func main() {
 // consumes. Exits 0 if the feed is reachable and yields ≥1 entry, 1 otherwise.
 // Used by the "Validate submitted feed" PR check.
 func validateFeed(rawURL string) {
-	client := &http.Client{Timeout: connectTimeout + readTimeout}
+	client := feedClient()
 	entries, err := fetchFeed(client, Feed{Title: rawURL, XMLURL: rawURL}, Cache{}, &sync.Mutex{})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "INVALID %s: %v\n", rawURL, err)
 		os.Exit(1)
 	}
-	if len(entries) == 0 {
+	if !buildFeedData([]Feed{{}}, entries)[0].Available {
 		fmt.Fprintf(os.Stderr, "INVALID %s: parsed but yielded no entries\n", rawURL)
 		os.Exit(1)
 	}
@@ -341,6 +344,49 @@ func saveCache(path string, cache Cache) {
 
 // --- Feed fetching ---
 
+// Only connect to public addresses, including on redirects. Resolve once and
+// dial the checked IP directly so DNS cannot change between check and dial.
+func publicIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() &&
+		!netip.MustParsePrefix("100.64.0.0/10").Contains(ip) &&
+		!netip.MustParsePrefix("192.0.0.0/24").Contains(ip) &&
+		!netip.MustParsePrefix("198.18.0.0/15").Contains(ip) &&
+		!netip.MustParsePrefix("240.0.0.0/4").Contains(ip) &&
+		!netip.MustParsePrefix("64:ff9b::/96").Contains(ip) &&
+		!netip.MustParsePrefix("64:ff9b:1::/48").Contains(ip) &&
+		!netip.MustParsePrefix("2002::/16").Contains(ip)
+}
+
+func feedClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	dialer := &net.Dialer{Timeout: connectTimeout}
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if err != nil {
+			return nil, err
+		}
+		for _, ip := range ips {
+			if !publicIP(ip) {
+				return nil, fmt.Errorf("non-public feed address: %s", ip)
+			}
+		}
+		for _, ip := range ips {
+			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if err == nil {
+				return conn, nil
+			}
+		}
+		return nil, fmt.Errorf("could not connect to public feed host %s", host)
+	}
+	return &http.Client{Transport: transport, Timeout: connectTimeout + readTimeout}
+}
+
 type fetchStats struct {
 	total   int
 	success int
@@ -361,9 +407,7 @@ func fetchAllFeeds(feeds []Feed, cache Cache, cacheOnly bool) ([]Entry, fetchSta
 	)
 
 	stats.total = len(feeds)
-	client := &http.Client{
-		Timeout: connectTimeout + readTimeout,
-	}
+	client := feedClient()
 
 	for _, feed := range feeds {
 		wg.Add(1)

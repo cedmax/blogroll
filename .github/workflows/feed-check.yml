@@ -1,13 +1,11 @@
 name: Validate submitted feed
 
-# On any PR that edits public/ita.opml, fetch only the newly-added feed(s) and fail
+# On every PR, fetch only the newly-added feed(s) in public/ita.opml and fail
 # if one is unreachable or unparseable. This is a separate check from the build:
 # the build stays tolerant of dead feeds (one bad blog must not block a deploy),
 # while this gate holds a submission to a higher bar before merge.
 on:
   pull_request:
-    paths:
-      - public/ita.opml
 
 permissions:
   contents: read

@@ -5,8 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm install     # fetch feeds + profiles, write src/data/ (postinstall; profiles env read from .env if present)
-npm run build   # astro build → dist/  (requires src/data/ from install)
+npm ci          # install dependencies
+npm run fetch   # fetch feeds + profiles, write src/data/ (profiles env read from .env if present)
+npm run build   # astro build → dist/  (requires src/data/ from fetch)
 npm run dev     # start Astro dev server (localhost:4321)
 npm run preview # serve dist/ locally
 
@@ -36,7 +37,7 @@ astro build                 → reads src/data/ via Content Layer → outputs di
 3. `buildFeedData()` — groups entries by feed, sorts each feed's entries desc, sorts feeds by latest entry date
 4. `writeSiteJSON()` → `src/data/site.json` (builtAt, opmlFile)
 5. `writeFeedFiles()` → `src/data/feeds/<slug>.json` (one file per feed; clears existing `*.json` first so removed feeds don't leave stale pages)
-6. Optional: `scripts/fetch-profiles.mjs` (second half of `postinstall`, so before Astro)
+6. Optional: `scripts/fetch-profiles.mjs` (second half of `npm run fetch`, so before Astro)
    reads personal profiles from the profiles API (`PROFILES_API_URL` + `PROFILES_API_TOKEN`),
    validates them like `main.go` does feeds, and writes `src/data/profiles/<slug>.json` plus
    `_meta.json` (`fetchedAt`). It never fails the build: env unset → clears the directory
