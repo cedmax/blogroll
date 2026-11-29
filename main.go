@@ -364,15 +364,23 @@ func feedClient() *http.Client {
 	dialer := &net.Dialer{Timeout: connectTimeout}
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		for _, ip := range ips {
-			if !publicIP(ip) { return nil, fmt.Errorf("non-public feed address: %s", ip) }
+			if !publicIP(ip) {
+				return nil, fmt.Errorf("non-public feed address: %s", ip)
+			}
 		}
 		for _, ip := range ips {
 			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-			if err == nil { return conn, nil }
+			if err == nil {
+				return conn, nil
+			}
 		}
 		return nil, fmt.Errorf("could not connect to public feed host %s", host)
 	}
