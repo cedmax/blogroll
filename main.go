@@ -387,7 +387,6 @@ func feedClient() *http.Client {
 	return &http.Client{Transport: transport, Timeout: connectTimeout + readTimeout}
 }
 
-
 type fetchStats struct {
 	total   int
 	success int
